@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Zomato AI Recommendations</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="max-w-6xl mx-auto px-4 py-8">
+      <header class="mb-8">
+        <h1 class="text-3xl font-bold tracking-tight">
+          Zomato – AI Restaurant Recommendations
+        </h1>
+        <p class="text-slate-400 mt-2">
+          Tell us your vibe and preferences. We&apos;ll do the rest.
+        </p>
+      </header>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <section
+          class="md:col-span-1 bg-slate-900/60 border border-slate-800 rounded-xl p-4 shadow-lg"
+        >
+          <h2 class="text-lg font-semibold mb-4">Your preferences</h2>
+          <form method="post" action="/search" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium mb-1">Place</label>
+              <select
+                name="place"
+                class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="" {% if not form.place %}selected{% endif %}>Any</option>
+                {% for loc in locations %}
+                <option value="{{ loc }}" {% if form.place == loc %}selected{% endif %}>{{ loc }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1"
+                >Minimum rating</label
+              >
+              <select
+                name="min_rating"
+                class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="0" {% if form.min_rating == 0 %}selected{% endif %}>Any</option>
+                {% for r in [1,2,3,4,5] %}
+                <option value="{{ r }}" {% if form.min_rating == r %}selected{% endif %}>{{ r }}+</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div
+              x-data="{
+                open: false,
+                selected: {{ '[]' if not form.cuisines else '[' + form.cuisines.split(',') | map('tojson') | join(',') + ']' }},
+                toggle(val) {
+                  if (this.selected.includes(val)) {
+                    this.selected = this.selected.filter(v => v !== val);
+                  } else {
+                    this.selected.push(val);
+                  }
+                },
+                label() {
+                  if (this.selected.length === 0) return 'Any';
+                  if (this.selected.length === 1) return this.selected[0];
+                  return this.selected.length + ' selected';
+                }
+              }"
+              class="relative"
+              @click.outside="open = false"
+            >
+              <label class="block text-sm font-medium mb-1">Cuisines</label>
+
+              <!-- Hidden inputs to submit selected values -->
+              <template x-for="val in selected" :key="val">
+                <input type="hidden" name="cuisines" :value="val" />
+              </template>
+
+              <!-- Trigger button -->
+              <button
+                type="button"
+                @click="open = !open"
+                class="w-full flex items-center justify-between rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 text-left"
+              >
+                <span x-text="label()" class="truncate text-slate-100"></span>
+                <svg class="w-4 h-4 text-slate-400 ml-2 flex-shrink-0 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </button>
+
+              <!-- Dropdown panel -->
+              <div
+                x-show="open"
+                x-transition:enter="transition ease-out duration-100"
+                x-transition:enter-start="opacity-0 scale-95"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-75"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+                class="absolute z-50 mt-1 w-full rounded-md bg-slate-900 border border-slate-700 shadow-xl max-h-52 overflow-y-auto"
+              >
+                {% for c in cuisine_options %}
+                <label
+                  class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-800 transition-colors"
+                  @click.stop
+                >
+                  <input
+                    type="checkbox"
+                    class="accent-emerald-500 w-3.5 h-3.5 flex-shrink-0"
+                    value="{{ c }}"
+                    :checked="selected.includes('{{ c }}')"
+                    @change="toggle('{{ c }}')"
+                  />
+                  <span class="text-slate-100">{{ c }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1"
+                >Price buckets</label
+              >
+              <select
+                name="price_buckets"
+                class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="">Any</option>
+                <option value="low" {% if form.price_buckets == "low" %}selected{% endif %}>Low</option>
+                <option value="medium" {% if form.price_buckets == "medium" %}selected{% endif %}>Medium</option>
+                <option value="high" {% if form.price_buckets == "high" %}selected{% endif %}>High</option>
+                <option value="premium" {% if form.price_buckets == "premium" %}selected{% endif %}>Premium</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1">Vibe / occasion</label>
+              <select
+                name="vibe_text"
+                class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="" {% if not form.vibe_text %}selected{% endif %}>Any</option>
+                <option value="date night" {% if form.vibe_text == "date night" %}selected{% endif %}>Date night</option>
+                <option value="family dinner" {% if form.vibe_text == "family dinner" %}selected{% endif %}>Family dinner</option>
+                <option value="friends gathering" {% if form.vibe_text == "friends gathering" %}selected{% endif %}>Friends gathering</option>
+                <option value="birthday celebration" {% if form.vibe_text == "birthday celebration" %}selected{% endif %}>Birthday celebration</option>
+                <option value="team lunch" {% if form.vibe_text == "team lunch" %}selected{% endif %}>Team lunch</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1">How many options?</label>
+              <input
+                type="number"
+                min="1"
+                max="20"
+                name="top_k"
+                value="{{ form.top_k }}"
+                class="w-full rounded-md bg-slate-900 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="w-full inline-flex items-center justify-center rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-md hover:bg-emerald-400 transition"
+            >
+              Find restaurants
+            </button>
+          </form>
+        </section>
+
+        <section class="md:col-span-2 space-y-4">
+          <div
+            class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 shadow-lg"
+          >
+            <h2 class="text-lg font-semibold mb-3">Recommendations</h2>
+
+            {% if not results %}
+            <p class="text-sm text-slate-400">
+              No recommendations yet. Fill in your preferences and hit
+              &ldquo;Find restaurants&rdquo;.
+            </p>
+            {% else %}
+            <ul class="space-y-3">
+              {% for item in results %}
+              <li
+                class="border border-slate-800 rounded-lg p-4 bg-slate-950/60 hover:border-emerald-500/60 transition"
+              >
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <h3 class="text-base font-semibold">
+                    {{ item.restaurant_name }}
+                  </h3>
+                  <div class="flex items-center gap-2 text-xs">
+                    <span
+                      class="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-300 border border-emerald-500/40"
+                    >
+                      ★ {{ "%.1f"|format(item.rating) }}
+                    </span>
+                    <span
+                      class="inline-flex items-center rounded-full bg-slate-800 px-2 py-0.5 text-slate-300 border border-slate-700 text-[11px] uppercase tracking-wide"
+                    >
+                      {{ item.price_bucket }}
+                    </span>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-400 mb-1">
+                  {{ item.location }}
+                </p>
+                <p class="text-xs text-slate-400 mb-2">
+                  {{ item.cuisines }}
+                </p>
+
+                {% if item.llm_reason %}
+                <p class="text-sm text-slate-100 mb-1">
+                  {{ item.llm_reason }}
+                </p>
+                {% endif %}
+
+                {% if item.llm_best_for %}
+                <p class="text-xs text-emerald-300">
+                  Best for: <span class="font-medium">{{ item.llm_best_for }}</span>
+                </p>
+                {% endif %}
+
+                {% if item.average_cost_for_two %}
+                <p class="text-xs text-slate-500 mt-1">
+                  Approx. cost for two: ₹{{ "%.0f"|format(item.average_cost_for_two) }}
+                </p>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>
